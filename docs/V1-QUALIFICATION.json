@@ -1,0 +1,90 @@
+{
+  "schema": "bastion.v1-qualification.v1",
+  "version": "1.0.0-rc.1",
+  "runtimeDigest": "2381609507522607cbb027ea8f748f428dbf9222138d7b4efefd7d40a19d1970",
+  "repositoryQA": {
+    "passed": true,
+    "tests": {
+      "errors": 0,
+      "failures": 0,
+      "passed": true,
+      "skipped": 0,
+      "testsRun": 169
+    },
+    "executionMs": 37605.08,
+    "native": {
+      "elapsedMs": 8.176,
+      "invocations": 2,
+      "outputBytes": 91
+    },
+    "receiptReused": true,
+    "timing": {
+      "schema": "bastion.task-timing.v1",
+      "firstRunCliMs": 37716.285,
+      "receiptReuseCliMs": 149.226,
+      "sampleCount": 1,
+      "scope": "single local observation per operation, includes CLI startup; not a throughput benchmark",
+      "task": "b813f4a82c834fca8f5337d1396cc5d9",
+      "receiptDigest": "66256c69d107786975a3ba323ec8bc6c7b1b7e698dbeb93ca0061700690431a7",
+      "passed": true,
+      "nativeConfigured": true
+    }
+  },
+  "reciprocalQA": {
+    "scope": "Bastion reviewed Node task supervises WhatIF harness tests against copied pinned Bastion source",
+    "passed": true,
+    "tests": {
+      "errors": 0,
+      "failures": 0,
+      "fileWrapperPasses": 0,
+      "passed": true,
+      "passedTests": 31,
+      "skipped": 0,
+      "suites": 0,
+      "testsRun": 31,
+      "todo": 0
+    },
+    "receiptDigest": "7aa3c77710b80c0b1c640bd3d11ba3409edd03bd9161ab188e518b805b096f49",
+    "executionMs": 13258.631
+  },
+  "liveProvider": {
+    "attempted": true,
+    "passed": false,
+    "state": "uncertain",
+    "providerSessions": 1,
+    "diagnostic": "Codex failed to initialize in-process app-server client: Operation not permitted",
+    "implicitRetry": false
+  },
+  "canonicalPluginUpdate": {
+    "attempted": true,
+    "installed": false,
+    "diagnostic": "Codex marketplace removal denied config.toml write: Operation not permitted",
+    "previousMarketplacePreserved": true
+  },
+  "schedulerHostQualification": {
+    "attempted": true,
+    "installed": false,
+    "observedLoaded": false,
+    "diagnostic": "launchctl bootstrap failed: Input/output error",
+    "scope": "prepared owned empty queue fixture; no production daemon installed"
+  },
+  "pluginPackaging": {
+    "isolatedFreshInstallPassed": true,
+    "isolatedUpgradePassed": true,
+    "legacyPayloadFilesPreserved": 21,
+    "scope": "isolated Codex profile; separate from canonical profile"
+  },
+  "limits": [
+    "generated/reviewed code retains host permissions",
+    "no hard provider token or dollar cap",
+    "no proof of unlimited memory, cross-chat capacity or rival superiority",
+    "timings are single local observations",
+    "unique evidence preserved; no journal compaction"
+  ],
+  "failureCorrections": [
+    "Node empty-file wrappers cannot satisfy minimum actual tests",
+    "Python skipped tests cannot fill required acceptance count",
+    "storage reserves full declared goal state before execution",
+    "disappearing owned temporary files/directories do not abort state measurement"
+  ]
+}

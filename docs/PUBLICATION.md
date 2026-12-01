@@ -1,3 +1,7 @@
+# V1 candidate publication
+
+The public source is a 1.0.0-rc.1 candidate. Qualification details are in V1-QUALIFICATION.json and RELEASE-1.0.0.md. The canonical installed Codex profile could not be updated because configuration writes were denied by the managed execution environment. Existing plugin attachments remain their prior versions until an actual supported update and reconnect succeeds. Do not infer an installed upgrade from a published branch or a staged payload.
+
 # 0.7 candidate publication preparation
 
 This local 0.7 candidate is prepared for the owner-authorized public repository https://github.com/starkfiber/Bastion under the MIT License. Preparing the package does not itself publish it. No separate website or GitHub Pages deployment is configured.
