@@ -13,13 +13,13 @@ from bastion import __version__
 
 
 def selected_files():
-    names=['README.md','architecture.md','ACCEPTANCE.md','RELEASE-0.4.0.md','RELEASE-0.5.0.md','RELEASE-0.6.0.md','RELEASE-0.7.0.md',
+    names=['README.md','architecture.md','ACCEPTANCE.md','RELEASE-0.4.0.md','RELEASE-0.5.0.md','RELEASE-0.6.0.md','RELEASE-0.7.0.md','RELEASE-1.0.0.md',
         'pyproject.toml','LICENSE','bin/bastion','CONTRIBUTING.md','SECURITY.md','NOTICE.md',
         'tools/docs_demo.py','tools/measure_cli.py','tools/prepare_github.py','tools/render_page.py',
-        'tools/qualify_checks.py','tools/qualify_mixed_missions.py','tools/run_repository_task.py']
+        'tools/qualify_checks.py','tools/qualify_mixed_missions.py','tools/run_repository_task.py','tools/run_whatif_task.py','tools/install_plugin.py']
     files=[ROOT/name for name in names]
     for directory in ('bastion','tests'): files.extend((ROOT/directory).glob('*.py'))
-    for directory in ('docs','demo','.github'):
+    for directory in ('docs','demo','.github','plugin'):
         files.extend(p for p in (ROOT/directory).rglob('*') if p.is_file() and '.bastion' not in p.parts and '__pycache__' not in p.parts)
     if any(p.is_symlink() or not p.is_file() for p in files): raise RuntimeError('Release inputs must be regular existing files')
     return sorted(set(files))
