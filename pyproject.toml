@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "bastion-os-foundation"
-version = "0.7.0"
-description = "Model-neutral local orchestration and evidence foundation"
+version = "1.0.0-rc.1"
+description = "Bounded local goal execution, durable workers and verified QA evidence"
 requires-python = ">=3.9"
 license = {text = "MIT"}
 

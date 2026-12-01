@@ -1,3 +1,18 @@
+# Bastion · bounded local goal execution
+
+**1.0 release candidate:** connect Codex goal sessions, immutable acceptance tests, durable workers and verified evidence to the BASTION Codex plugin.
+
+- [Overnight goals](docs/OVERNIGHT.md): copied source, explicit editable files, bounded repair attempts and morning handover.
+- [Durable queue](docs/QUEUE.md): approved references, deduplication, cancellation and conservative crash recovery.
+- [Node QA](docs/NODE-CHECKS.md): Bastion can supervise WhatIF’s reviewed protocol tests.
+- [Storage controls](docs/STORAGE.md): preserve unique evidence and refuse work without headroom.
+- [Plugin upgrade](docs/PLUGIN-UPGRADE.md): install the broader task engine and refresh its tool attachment.
+- [Release scope](RELEASE-1.0.0.md): qualification and remaining boundaries.
+
+Use `python3 -m bastion --workspace PROJECT --help`. Plans are proposals; exact operator approval authorizes execution. Tests run with host permissions. A failed or uncertain result is retained and reported.
+
+---
+
 # BASTION
 
 **Persistent work. Explicit authority. Evidence you can check.**
