@@ -38,7 +38,7 @@ def main():
     try:
         runtime=Runtime(store)
         if kind=='check':
-            from .checks import run as run_check
+            from .tasking import run as run_check
             result=run_check(runtime,run,claimed)
         else:
             result=runtime.run(run,claimed)

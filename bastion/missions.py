@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import selectors
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -17,11 +18,26 @@ from .store import Store, runtime_digest
 
 def storage(store):
     total = 0
-    for path in store.root.rglob("*"):
-        if path.is_symlink():
-            raise BastionError("state storage contains symlink")
-        if path.is_file():
-            total += path.stat().st_size
+    entries = 0
+    def walk(directory, depth=0):
+        nonlocal total, entries
+        if depth>64: raise BastionError('state storage nesting budget exhausted')
+        try:
+            with os.scandir(directory) as children:
+                for child in children:
+                    entries+=1
+                    if entries>100000: raise BastionError('state storage entry budget exhausted')
+                    path=Path(child.path)
+                    try: info=path.lstat()
+                    except FileNotFoundError: continue
+                    if stat.S_ISLNK(info.st_mode): raise BastionError('state storage contains symlink')
+                    if stat.S_ISDIR(info.st_mode): walk(path,depth+1)
+                    elif stat.S_ISREG(info.st_mode): total+=info.st_size
+        except FileNotFoundError:
+            # Owned temporary fixtures and SQLite WALs may disappear while
+            # measuring. Absent entries no longer consume state bytes.
+            return
+    walk(store.root)
     return total
 
 
@@ -31,14 +47,14 @@ def references(value):
 
 def job_inspect(runtime, ref):
     if ref.get('kind','workflow')=='check':
-        from . import checks
+        from . import tasking as checks
         return checks.inspect(runtime,ref['run'])
     return runtime.inspect(ref['run'])
 
 
 def job_verify(runtime, ref):
     if ref.get('kind','workflow')=='check':
-        from . import checks
+        from . import tasking as checks
         result=checks.verify(runtime,ref['run'])
         if not result['passed']: raise BastionError('mission code check failed; reconcile with a newly approved check')
         return result
@@ -137,14 +153,14 @@ def approve(runtime, identity, claimed):
         # Full preflight first. Individual approved runs remain independently inspectable.
         for ref in result["jobs"]:
             if ref['kind']=='check':
-                from . import checks
+                from . import tasking as checks
                 checks.bound(runtime,ref['run'],ref['digest'],live=True)
             else:
                 with runtime.store.connect() as db:
                     runtime.bound(runtime.row(db, ref["run"]), ref["digest"], live=True)
         for ref in result["jobs"]:
             if ref['kind']=='check':
-                from . import checks
+                from . import tasking as checks
                 if checks.inspect(runtime,ref['run'])['state']!='passed': checks.approve(runtime,ref['run'],ref['digest'])
             elif runtime.inspect(ref["run"])["state"] != "verified":
                 runtime.approve(ref["run"], ref["digest"])
@@ -326,7 +342,7 @@ def replace_check(runtime, identity, claimed, position, replacement, replacement
         if target['kind']!='check' or target['state']=='done' or replacement==target['run']:
             raise BastionError('only an unresolved check can be replaced with a fresh check')
         with runtime.store.execution_lock('check-'+target['run']):
-            from . import checks
+            from . import tasking as checks
             state=checks.inspect(runtime,target['run'])['state']
             if state not in ('running','failed'):
                 raise BastionError('check has no failed or uncertain outcome to replace')

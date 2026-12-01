@@ -24,7 +24,7 @@ def main():
     try:
         suite=unittest.TestSuite(unittest.defaultTestLoader.loadTestsFromName(m) for m in manifest['testModules'])
         result=unittest.TextTestRunner(verbosity=2).run(suite)
-        passed=result.wasSuccessful() and result.testsRun>=manifest['minTests'] and result.testsRun>len(result.skipped)
+        passed=result.wasSuccessful() and result.testsRun-len(result.skipped)>=manifest['minTests']
         (root/'result.json').write_text(json.dumps({'passed':passed,'testsRun':result.testsRun,'failures':len(result.failures),
             'errors':len(result.errors),'skipped':len(result.skipped)})+'\n')
         return 0 if passed else 1

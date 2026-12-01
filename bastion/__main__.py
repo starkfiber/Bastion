@@ -14,6 +14,27 @@ def main():
     parser = argparse.ArgumentParser(description="BASTION model-neutral local harness foundation")
     parser.add_argument("--workspace", default=".")
     commands = parser.add_subparsers(dest="command", required=True)
+    overnight=commands.add_parser('overnight').add_subparsers(dest='overnight_command',required=True)
+    overnight.add_parser('plan').add_argument('path')
+    for action in ('inspect','report'):
+        overnight.add_parser(action).add_argument('id')
+    cmd=overnight.add_parser('cancel');cmd.add_argument('id');cmd.add_argument('digest');cmd.add_argument('--reason',required=True)
+    for action in ('approve','run'):
+        cmd=overnight.add_parser(action);cmd.add_argument('id');cmd.add_argument('digest')
+    queue=commands.add_parser('queue').add_subparsers(dest='queue_command',required=True)
+    cmd=queue.add_parser('enqueue');cmd.add_argument('kind',choices=('mission','check','overnight'));cmd.add_argument('id');cmd.add_argument('digest')
+    cmd=queue.add_parser('status');cmd.add_argument('--id');cmd.add_argument('--limit',type=int,default=50)
+    cmd=queue.add_parser('work');cmd.add_argument('--max-jobs',type=int,default=10);cmd.add_argument('--max-seconds',type=int,default=60);cmd.add_argument('--continue-on-failure',action='store_true')
+    cmd=queue.add_parser('cancel');cmd.add_argument('id');cmd.add_argument('digest');cmd.add_argument('--reason',required=True)
+    cmd=queue.add_parser('reconcile');cmd.add_argument('id');cmd.add_argument('digest')
+    scheduler=commands.add_parser('scheduler').add_subparsers(dest='scheduler_command',required=True)
+    scheduler.add_parser('plan').add_argument('path')
+    for action in ('prepare','install','inspect','uninstall'):
+        scheduler.add_parser(action).add_argument('digest')
+    retention=commands.add_parser('retention').add_subparsers(dest='retention_command',required=True)
+    retention.add_parser('status')
+    retention.add_parser('plan').add_argument('path')
+    retention.add_parser('apply').add_argument('digest')
     task = commands.add_parser("task").add_subparsers(dest="task_command", required=True)
     task.add_parser("plan").add_argument("path")
     task.add_parser("inspect").add_argument("id")
@@ -123,6 +144,36 @@ def main():
             return 0
         runtime = Runtime(store)
         command = args.command
+        if command=='overnight':
+            from . import overnight
+            action=args.overnight_command
+            if action=='plan': result=overnight.plan(runtime,json.loads(store.project_file(args.path).read_text()))
+            elif action=='cancel': result=overnight.cancel(runtime,args.id,args.digest,args.reason)
+            elif action in ('approve','run'): result=getattr(overnight,action)(runtime,args.id,args.digest)
+            else: result=getattr(overnight,action)(runtime,args.id)
+            print(canonical(result));return 1 if action=='run' and result.get('state')!='passed' else 0
+        if command=='queue':
+            from . import queueing
+            action=args.queue_command
+            if action=='enqueue': result=queueing.enqueue(runtime,args.kind,args.id,args.digest)
+            elif action=='status': result=queueing.status(runtime,args.id,args.limit)
+            elif action=='cancel': result=queueing.cancel(runtime,args.id,args.digest,args.reason)
+            elif action=='reconcile': result=queueing.reconcile(runtime,args.id,args.digest)
+            else: result=queueing.work(runtime,args.max_jobs,args.max_seconds,not args.continue_on_failure)
+            print(canonical(result));return 0
+        if command=='scheduler':
+            from . import scheduling
+            action=args.scheduler_command
+            if action=='plan': result=scheduling.plan(runtime,json.loads(store.project_file(args.path).read_text()))
+            elif action in ('prepare','install'): result=scheduling.apply(runtime,args.digest,install=action=='install')
+            else: result=getattr(scheduling,action)(runtime,args.digest)
+            print(canonical(result));return 0
+        if command=='retention':
+            from . import retention
+            if args.retention_command=='plan': result=retention.plan(runtime,json.loads(store.project_file(args.path).read_text()))
+            elif args.retention_command=='apply': result=retention.apply(runtime,args.digest)
+            else: result=retention.status(runtime)
+            print(canonical(result));return 0
         if command == "progress":
             from .progress import changes
             print(canonical(changes(runtime,args.cursor,args.limit)));return 0
@@ -135,7 +186,7 @@ def main():
             action=args.task_command
             if action=="plan": result=tasking.plan(runtime,json.loads(store.project_file(args.path).read_text()))
             elif action in ("inspect","approve"):
-                result=checks.inspect(runtime,args.id) if action=="inspect" else checks.approve(runtime,args.id,args.digest)
+                result=tasking.inspect(runtime,args.id) if action=="inspect" else tasking.approve(runtime,args.id,args.digest)
             elif action=="run": result=tasking.run(runtime,args.id,args.digest)
             elif action=="export": result=tasking.export(runtime,args.id,args.receipt_digest,args.destination,args.format)
             else:

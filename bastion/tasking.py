@@ -7,24 +7,59 @@ from . import checks
 from .core import BastionError, digest
 
 
+def backend(runtime, identity):
+    item=checks.inspect(runtime,identity)
+    if item['plan'].get('schema')=='bastion.node-check.v1':
+        from . import nodechecks
+        return nodechecks
+    if item['plan'].get('schema')!='bastion.check.v1':
+        raise BastionError('unknown task recipe schema')
+    return checks
+
+
+def inspect(runtime, identity):
+    return backend(runtime,identity).inspect(runtime,identity)
+
+
+def bound(runtime, identity, claimed, live=False):
+    module=backend(runtime,identity)
+    fn=getattr(module,'bound',None) or module._bound
+    return fn(runtime,identity,claimed,live=live)
+
+
+def approve(runtime, identity, claimed):
+    return backend(runtime,identity).approve(runtime,identity,claimed)
+
+
+def verify(runtime, identity):
+    return backend(runtime,identity).verify(runtime,identity)
+
+
 def plan(runtime, specification):
-    if not isinstance(specification,dict) or specification.get('recipe')!='python-unittest':
-        raise BastionError('supported task recipe: python-unittest')
-    manifest={k:v for k,v in specification.items() if k!='recipe'}
-    result=checks.plan(runtime,manifest)
-    return dict(result,task=result['check'],recipe='python-unittest',
+    if not isinstance(specification,dict) or specification.get('recipe') not in ('python-unittest','node-test'):
+        raise BastionError('supported task recipes: python-unittest, node-test')
+    recipe=specification['recipe']
+    if recipe=='node-test':
+        from . import nodechecks
+        result=nodechecks.plan(runtime,specification)
+    else:
+        manifest={k:v for k,v in specification.items() if k!='recipe'}
+        result=checks.plan(runtime,manifest)
+    return dict(result,task=result['check'],recipe=recipe,
         acceptance='at least minTests observed, non-skipped tests, passing outcome, unchanged pinned source',
-        effects='reviewed Python with host permissions; not OS sandboxed; report export is a separate operator action')
+        effects='reviewed code with host permissions; not OS sandboxed; report export is a separate operator action')
 
 
 def run(runtime, identity, claimed):
-    result=checks.run(runtime,identity,claimed)
+    from .retention import guard
+    guard(runtime)
+    result=backend(runtime,identity).run(runtime,identity,claimed)
     return dict(result,task=identity,reused=result.get('reused',False))
 
 
 def report(runtime, identity):
-    result=checks.verify(runtime,identity)
-    item=checks.inspect(runtime,identity)
+    result=verify(runtime,identity)
+    item=inspect(runtime,identity)
     receipt=result['receipt']
     return {'schema':'bastion.task-report.v1','task':identity,'name':item['plan']['manifest']['name'],
         'passed':result['passed'],'state':result['state'],'integrityVerified':True,
@@ -33,7 +68,7 @@ def report(runtime, identity):
         'stopReason':receipt['stopReason'],'metrics':receipt.get('metrics'),
         'nativeEngineSha256':(item['plan'].get('native') or {}).get('sha256'),
         'outputBytes':receipt['outputBytes'],
-        'scope':'reviewed local Python QA; host permissions; no live planner, deployment or external-effect reconciliation'}
+        'scope':'reviewed local QA; host permissions; no deployment or external-effect reconciliation'}
 
 
 def markdown(value):
