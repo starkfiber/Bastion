@@ -62,6 +62,15 @@ class CheckTests(unittest.TestCase):
             p=self.approved()
             self.assertFalse(checks.run(self.runtime,p['check'],p['digest'])['passed'])
 
+    def test_skipped_tests_do_not_fill_required_acceptance_count(self):
+        (self.root/'test_calc.py').write_text('import unittest\nclass Tests(unittest.TestCase):\n def test_real(self): self.assertTrue(True)\n @unittest.skip("fixture")\n def test_skip(self): pass\n')
+        manifest=self.manifest();manifest['minTests']=2
+        p=self.approved(manifest)
+        result=checks.run(self.runtime,p['check'],p['digest'])
+        self.assertFalse(result['passed'])
+        self.assertEqual(result['receipt']['tests']['testsRun'],2)
+        self.assertEqual(result['receipt']['tests']['skipped'],1)
+
     def test_approval_and_current_source_required(self):
         p=checks.plan(self.runtime,self.manifest())
         with self.assertRaisesRegex(BastionError,'unapproved'):

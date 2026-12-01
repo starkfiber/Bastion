@@ -1,0 +1,12 @@
+{
+  "name": "local-ai-harness",
+  "version": "1.0.0-rc.1",
+  "description": "BASTION project workflows, reviewed code tasks, durable workers and receipt-backed verification.",
+  "skills": "./skills/",
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "interface": {
+    "displayName": "BASTION · RF² Harness",
+    "shortDescription": "Plan work, supervise tasks and verify evidence",
+    "category": "Developer Tools"
+  }
+}

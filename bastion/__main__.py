@@ -14,6 +14,36 @@ def main():
     parser = argparse.ArgumentParser(description="BASTION model-neutral local harness foundation")
     parser.add_argument("--workspace", default=".")
     commands = parser.add_subparsers(dest="command", required=True)
+    overnight=commands.add_parser('overnight').add_subparsers(dest='overnight_command',required=True)
+    overnight.add_parser('plan').add_argument('path')
+    for action in ('inspect','report'):
+        overnight.add_parser(action).add_argument('id')
+    cmd=overnight.add_parser('cancel');cmd.add_argument('id');cmd.add_argument('digest');cmd.add_argument('--reason',required=True)
+    for action in ('approve','run'):
+        cmd=overnight.add_parser(action);cmd.add_argument('id');cmd.add_argument('digest')
+    queue=commands.add_parser('queue').add_subparsers(dest='queue_command',required=True)
+    cmd=queue.add_parser('enqueue');cmd.add_argument('kind',choices=('mission','check','overnight'));cmd.add_argument('id');cmd.add_argument('digest')
+    cmd=queue.add_parser('status');cmd.add_argument('--id');cmd.add_argument('--limit',type=int,default=50)
+    cmd=queue.add_parser('work');cmd.add_argument('--max-jobs',type=int,default=10);cmd.add_argument('--max-seconds',type=int,default=60);cmd.add_argument('--continue-on-failure',action='store_true')
+    cmd=queue.add_parser('cancel');cmd.add_argument('id');cmd.add_argument('digest');cmd.add_argument('--reason',required=True)
+    cmd=queue.add_parser('reconcile');cmd.add_argument('id');cmd.add_argument('digest')
+    scheduler=commands.add_parser('scheduler').add_subparsers(dest='scheduler_command',required=True)
+    scheduler.add_parser('plan').add_argument('path')
+    for action in ('prepare','install','inspect','uninstall'):
+        scheduler.add_parser(action).add_argument('digest')
+    retention=commands.add_parser('retention').add_subparsers(dest='retention_command',required=True)
+    retention.add_parser('status')
+    retention.add_parser('plan').add_argument('path')
+    retention.add_parser('apply').add_argument('digest')
+    task = commands.add_parser("task").add_subparsers(dest="task_command", required=True)
+    task.add_parser("plan").add_argument("path")
+    task.add_parser("inspect").add_argument("id")
+    command=task.add_parser("report");command.add_argument("id");command.add_argument("--format",choices=("json","markdown","html"),default="json")
+    for action in ("approve","run"):
+        command=task.add_parser(action);command.add_argument("id");command.add_argument("digest")
+    command=task.add_parser("export");command.add_argument("id");command.add_argument("receipt_digest");command.add_argument("destination");command.add_argument("--format",choices=("markdown","html"),default="markdown")
+    command=commands.add_parser("metrics");command.add_argument("--limit",type=int,default=100)
+    command=commands.add_parser("progress");command.add_argument("--cursor");command.add_argument("--limit",type=int,default=50)
     check = commands.add_parser("check").add_subparsers(dest="check_command", required=True)
     check.add_parser("plan").add_argument("path")
     for name in ("inspect", "verify"):
@@ -36,6 +66,7 @@ def main():
     mission = commands.add_parser("mission").add_subparsers(dest="mission_command", required=True)
     mission.add_parser("plan").add_argument("path")
     mission.add_parser("due")
+    command=mission.add_parser("cancel");command.add_argument("id");command.add_argument("digest");command.add_argument("--reason",required=True)
     command = mission.add_parser("tick")
     command.add_argument("--limit", type=int, default=10)
     mission.add_parser("inspect").add_argument("id")
@@ -113,6 +144,58 @@ def main():
             return 0
         runtime = Runtime(store)
         command = args.command
+        if command=='overnight':
+            from . import overnight
+            action=args.overnight_command
+            if action=='plan': result=overnight.plan(runtime,json.loads(store.project_file(args.path).read_text()))
+            elif action=='cancel': result=overnight.cancel(runtime,args.id,args.digest,args.reason)
+            elif action in ('approve','run'): result=getattr(overnight,action)(runtime,args.id,args.digest)
+            else: result=getattr(overnight,action)(runtime,args.id)
+            print(canonical(result));return 1 if action=='run' and result.get('state')!='passed' else 0
+        if command=='queue':
+            from . import queueing
+            action=args.queue_command
+            if action=='enqueue': result=queueing.enqueue(runtime,args.kind,args.id,args.digest)
+            elif action=='status': result=queueing.status(runtime,args.id,args.limit)
+            elif action=='cancel': result=queueing.cancel(runtime,args.id,args.digest,args.reason)
+            elif action=='reconcile': result=queueing.reconcile(runtime,args.id,args.digest)
+            else: result=queueing.work(runtime,args.max_jobs,args.max_seconds,not args.continue_on_failure)
+            print(canonical(result));return 0
+        if command=='scheduler':
+            from . import scheduling
+            action=args.scheduler_command
+            if action=='plan': result=scheduling.plan(runtime,json.loads(store.project_file(args.path).read_text()))
+            elif action in ('prepare','install'): result=scheduling.apply(runtime,args.digest,install=action=='install')
+            else: result=getattr(scheduling,action)(runtime,args.digest)
+            print(canonical(result));return 0
+        if command=='retention':
+            from . import retention
+            if args.retention_command=='plan': result=retention.plan(runtime,json.loads(store.project_file(args.path).read_text()))
+            elif args.retention_command=='apply': result=retention.apply(runtime,args.digest)
+            else: result=retention.status(runtime)
+            print(canonical(result));return 0
+        if command == "progress":
+            from .progress import changes
+            print(canonical(changes(runtime,args.cursor,args.limit)));return 0
+        if command == "metrics":
+            from .metrics import summary
+            print(canonical(summary(runtime,args.limit)))
+            return 0
+        if command == "task":
+            from . import tasking,checks
+            action=args.task_command
+            if action=="plan": result=tasking.plan(runtime,json.loads(store.project_file(args.path).read_text()))
+            elif action in ("inspect","approve"):
+                result=tasking.inspect(runtime,args.id) if action=="inspect" else tasking.approve(runtime,args.id,args.digest)
+            elif action=="run": result=tasking.run(runtime,args.id,args.digest)
+            elif action=="export": result=tasking.export(runtime,args.id,args.receipt_digest,args.destination,args.format)
+            else:
+                result=tasking.report(runtime,args.id)
+                if args.format in ("markdown","html"):
+                    print((tasking.html_report if args.format=="html" else tasking.markdown)(result),end="")
+                    return 0
+            print(canonical(result))
+            return 1 if action=="run" and not result['passed'] else 0
         if command == "check":
             from . import checks
             if args.check_command == "plan":
@@ -134,7 +217,9 @@ def main():
         elif command == "mission":
             from . import missions
             action = args.mission_command
-            if action == "plan":
+            if action == "cancel":
+                result=missions.cancel(runtime,args.id,args.digest,args.reason)
+            elif action == "plan":
                 result = missions.plan(runtime, json.loads(store.project_file(args.path).read_text()))
             elif action == "due":
                 result = missions.due(runtime)
