@@ -109,7 +109,11 @@ class TaskTests(unittest.TestCase):
         p,result=self.done()
         tools={t['name']:t for t in listing()['tools']}
         for name in ('bastion_metrics','bastion_task_report'): self.assertTrue(tools[name]['annotations']['readOnlyHint'])
-        self.assertNotIn('bastion_task_run',tools)
+        self.assertIn('bastion_task_run',tools)
+        self.assertFalse(tools['bastion_task_run']['annotations']['readOnlyHint'])
+        draft=tasking.plan(self.runtime,self.spec())
+        with self.assertRaisesRegex(BastionError,'unapproved'):
+            invoke(self.runtime,'bastion_task_run',{'id':draft['task'],'digest':draft['digest']})
         self.assertTrue(invoke(self.runtime,'bastion_task_report',{'id':p['task']})['passed'])
         self.assertEqual(invoke(self.runtime,'bastion_metrics',{})['sample']['verifiedReceipts'],1)
 

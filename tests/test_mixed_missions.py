@@ -15,6 +15,33 @@ from bastion.runtime import Runtime
 from bastion.store import Store
 
 
+class StorageRaceTests(unittest.TestCase):
+    def test_disappearing_owned_directory_does_not_abort_state_measurement(self):
+        import os,shutil
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            store=Store(Path(directory));temporary=store.root/'temporary';temporary.mkdir();(temporary/'input').write_text('owned fixture')
+            original=os.scandir
+            def remove_before_walk(path):
+                if not isinstance(path,int) and Path(path)==temporary and temporary.exists():
+                    (temporary/'input').unlink();temporary.rmdir()
+                return original(path)
+            with patch('os.scandir',remove_before_walk):
+                self.assertGreater(missions.storage(store),0)
+            self.assertFalse(temporary.exists())
+
+    def test_disappearing_owned_wal_does_not_abort_state_measurement(self):
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory:
+            store=Store(Path(directory));wal=store.root/'disposable-wal';wal.write_bytes(b'owned temporary bytes')
+            original=Path.lstat
+            def remove_before_stat(path,*args,**kwargs):
+                if path==wal and path.exists(): path.unlink()
+                return original(path,*args,**kwargs)
+            with patch.object(Path,'lstat',remove_before_stat):
+                self.assertGreater(missions.storage(store),0)
+            self.assertFalse(wal.exists())
+
 class MixedMissionTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
